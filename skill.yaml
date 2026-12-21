@@ -1,0 +1,5 @@
+name: "the-library"
+title: "図書館のURL逆算（the-library）"
+description: "バベルの図書館型サイト the-library.ls8h.com のURL仕組みと逆算・復号。文字列から始まる本のリンクを作る、日本語をローマ字化して本にする、本・引用・#v1リンクから本文を取り出す、長さ上限に答える場面で使う。"
+category: "Work and knowledge"
+include_in_prompt: true
