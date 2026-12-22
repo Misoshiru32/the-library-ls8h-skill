@@ -12,7 +12,8 @@ import sys
 RAMP = [" ", ".", ",", ":", "i", "c", "o", "m", "w"]
 
 
-def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP):
+def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP,
+                   threshold=0.75):
     from PIL import Image
     import numpy as np
 
@@ -31,6 +32,9 @@ def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP):
     lo, hi = np.percentile(a, 1), np.percentile(a, 99)
     if hi > lo:
         a = np.clip((a - lo) / (hi - lo), 0.0, 1.0)
+    # Threshold shifts the midpoint: higher makes more of the image
+    # read as dark (denser characters), lower makes it lighter.
+    a = a ** (threshold / 0.75)
     if invert:
         a = 1.0 - a
     # Average vertical pairs into one character row.

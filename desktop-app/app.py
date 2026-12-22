@@ -430,7 +430,8 @@ class App(tk.Tk):
                 self.art_text = img.page_text(lines)
             else:
                 lines = img.image_to_lines(
-                    self.image_path, invert=self.invert.get())
+                    self.image_path, invert=self.invert.get(),
+                    threshold=self.threshold.get())
                 self.art_text = img.page_text(lines)
         except Exception as e:
             self.art_text = ""
