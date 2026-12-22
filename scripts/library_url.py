@@ -734,6 +734,11 @@ def main(argv=None):
     p_enc.add_argument("--romaji", action="store_true",
                        help="convert Japanese text to romaji first")
     p_enc.add_argument("--out", help="write URL to file instead of stdout")
+    p_enc.add_argument("--trailing-space", action=argparse.BooleanOptionalAction,
+                       default=True,
+                       help="append a space after the text so random "
+                            "characters do not run on from the last word "
+                            "(default; --no-trailing-space to disable)")
     p_rom = sub.add_parser("romaji", help="Japanese text -> romaji")
     p_rom.add_argument("text", nargs="?", default="")
     p_rom.add_argument("--file", help="read text from file instead")
@@ -767,6 +772,9 @@ def main(argv=None):
                 print(f"romaji ({len(text)} chars): {text[:120]}",
                       file=sys.stderr)
             kept, dropped = _dropped_chars(text)
+            if args.trailing_space and kept and not kept.endswith(" "):
+                text = kept + " "
+                kept = text
             if dropped:
                 print(f"警告: 使えない文字を落としました: "
                       f"{''.join(sorted(set(dropped)))!r} "
