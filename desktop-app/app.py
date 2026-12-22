@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""バベルの図書館リンクメーカー (Windows desktop GUI).
+
+文章や画像から the-library.ls8h.com の本リンクを作る。
+- 文章: そのまま (英字・記号) か、ローマ字変換済みの文章を貼る
+- 画像: 濃淡アスキーアートにして1ページ目に置く。後ろに文章も続けられる
+- 復号: リンクから本文を取り出す
+"""
+import tkinter as tk
+from tkinter import ttk, filedialog, messagebox
+import webbrowser
+
+import library_url as lib
+import image_to_book as img
+
+
+def encode_text(text, trailing_space=True):
+    if "\n" in text:
+        # Multi-line input (ASCII art): pad each line to the 80-char
+        # page width so rows do not shift and collapse the shape.
+        text = "".join(line.ljust(80)[:80]
+                       for line in text.split("\n"))
+        trailing_space = False
+    if trailing_space and not text.endswith(" "):
+        text = text + " "
+    if len(text) <= 231:
+        return lib.make_book_starting_with(text)["url"]
+    return lib.make_vector_book(text, payload="p")["url"]
+
+
+class App(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("バベルの図書館リンクメーカー")
+        self.geometry("900x700")
+        self.image_path = None
+        self.art_text = ""
+
+        nb = ttk.Notebook(self)
+        nb.pack(fill="both", expand=True, padx=8, pady=8)
+        self._text_tab(nb)
+        self._image_tab(nb)
+        self._decode_tab(nb)
+
+        frame = ttk.Frame(self)
+        frame.pack(fill="x", padx=8, pady=(0, 8))
+        ttk.Label(frame, text="リンク:").pack(side="left")
+        self.url_var = tk.StringVar()
+        ttk.Entry(frame, textvariable=self.url_var).pack(
+            side="left", fill="x", expand=True, padx=4)
+        ttk.Button(frame, text="コピー", command=self._copy).pack(side="left")
+        ttk.Button(frame, text="ブラウザで開く",
+                   command=self._open).pack(side="left", padx=4)
+
+    def _text_tab(self, nb):
+        tab = ttk.Frame(nb)
+        nb.add(tab, text="文章から作る")
+        ttk.Label(tab, text="日本語 (漢字・かな)。ローマ字に変換して下の欄へ入れる"
+                  ).pack(anchor="w", padx=8, pady=4)
+        self.jp_input = tk.Text(tab, height=6, wrap="word")
+        self.jp_input.pack(fill="x", padx=8)
+        ttk.Button(tab, text="ローマ字に変換",
+                   command=self._convert_romaji).pack(pady=4)
+        ttk.Label(tab, text="文章 (英小文字・ピリオド・カンマ・コロン・空白。"
+                            "231文字までは短いリンク、それ以上は長い形式)"
+                  ).pack(anchor="w", padx=8, pady=4)
+        self.text_input = tk.Text(tab, height=12, wrap="word")
+        self.text_input.pack(fill="both", expand=True, padx=8)
+        self.trailing = tk.BooleanVar(value=True)
+        ttk.Checkbutton(tab, text="末尾に空白を足す (続きの文字を防ぐ)",
+                        variable=self.trailing).pack(anchor="w", padx=8)
+        ttk.Button(tab, text="本リンクを作る",
+                   command=self._make_from_text).pack(pady=8)
+
+    def _image_tab(self, nb):
+        tab = ttk.Frame(nb)
+        nb.add(tab, text="画像から作る")
+        row = ttk.Frame(tab)
+        row.pack(fill="x", padx=8, pady=4)
+        ttk.Button(row, text="画像を選ぶ",
+                   command=self._choose_image).pack(side="left")
+        self.image_label = ttk.Label(row, text="(未選択)")
+        self.image_label.pack(side="left", padx=8)
+        self.binary = tk.BooleanVar(value=False)
+        ttk.Checkbutton(row, text="モノクロ (o一色)",
+                        variable=self.binary).pack(side="left", padx=8)
+        self.art_preview = tk.Text(tab, height=22, wrap="none",
+                                   font=("Consolas", 9))
+        self.art_preview.pack(fill="both", expand=True, padx=8)
+        ttk.Label(tab, text="絵の後ろに続ける文章 (任意、2ページ目から)"
+                  ).pack(anchor="w", padx=8, pady=4)
+        self.after_text = tk.Text(tab, height=4, wrap="word")
+        self.after_text.pack(fill="x", padx=8)
+        ttk.Button(tab, text="本リンクを作る",
+                   command=self._make_from_image).pack(pady=8)
+
+    def _decode_tab(self, nb):
+        tab = ttk.Frame(nb)
+        nb.add(tab, text="リンクを読む")
+        ttk.Label(tab, text="本リンクを貼る").pack(anchor="w", padx=8, pady=4)
+        self.decode_input = tk.Text(tab, height=4, wrap="word")
+        self.decode_input.pack(fill="x", padx=8)
+        ttk.Button(tab, text="本文を取り出す",
+                   command=self._decode).pack(pady=8)
+        self.decode_output = tk.Text(tab, height=20, wrap="word")
+        self.decode_output.pack(fill="both", expand=True, padx=8, pady=(0, 8))
+
+    def _set_url(self, url):
+        self.url_var.set(url)
+
+    def _copy(self):
+        self.clipboard_clear()
+        self.clipboard_append(self.url_var.get())
+
+    def _open(self):
+        url = self.url_var.get().strip()
+        if url:
+            webbrowser.open(url)
+
+    def _convert_romaji(self):
+        text = self.jp_input.get("1.0", "end").strip()
+        if not text:
+            messagebox.showwarning("入力なし", "日本語を入れてください")
+            return
+        try:
+            import romaji
+            converted = romaji.to_romaji(text)
+        except Exception as e:
+            messagebox.showerror(
+                "変換エラー",
+                f"ローマ字変換に失敗しました: {e}\n"
+                "cutlet / fugashi / unidic-lite が入っているか確認してください")
+            return
+        self.text_input.delete("1.0", "end")
+        self.text_input.insert("1.0", converted)
+
+    def _make_from_text(self):
+        text = self.text_input.get("1.0", "end").strip("\n")
+        if not text.strip():
+            messagebox.showwarning("入力なし", "文章を入れてください")
+            return
+        try:
+            self._set_url(encode_text(text, self.trailing.get()))
+        except Exception as e:
+            messagebox.showerror("エラー", str(e))
+
+    def _choose_image(self):
+        path = filedialog.askopenfilename(
+            filetypes=[("画像", "*.png *.jpg *.jpeg *.gif *.bmp"),
+                       ("すべて", "*.*")])
+        if not path:
+            return
+        self.image_path = path
+        self.image_label.config(text=path)
+        self._render_art()
+
+    def _render_art(self):
+        if not self.image_path:
+            return
+        try:
+            if self.binary.get():
+                from PIL import Image
+                import numpy as np
+                im = Image.open(self.image_path).convert("L")
+                # Fit into 80x40 dots preserving aspect (2 dots per
+                # character row), then OR vertical pairs.
+                scale = min(80 / im.width, 40 / im.height)
+                w = max(1, round(im.width * scale))
+                h = max(1, round(im.height * scale))
+                small = im.resize((w, h), Image.LANCZOS)
+                arr = np.array(small, dtype=float)
+                # Adaptive threshold: light-gray dots on white need a
+                # high cutoff or the shape thins out and breaks.
+                threshold = arr.min() + 0.75 * (arr.max() - arr.min())
+                a = arr < threshold
+                if h % 2:
+                    a = np.vstack([a, np.zeros((1, w), dtype=bool)])
+                a = a.reshape(-1, 2, w).any(axis=1)
+                pad = (80 - w) // 2
+                lines = [" " * pad + "".join("o" if v else " " for v in row)
+                         for row in a]
+                self.art_text = img.page_text(lines)
+            else:
+                lines = img.image_to_lines(self.image_path)
+                self.art_text = img.page_text(lines)
+        except Exception as e:
+            messagebox.showerror("エラー", str(e))
+            return
+        self.art_preview.delete("1.0", "end")
+        self.art_preview.insert("1.0", "\n".join(
+            self.art_text[i:i + 80].rstrip()
+            for i in range(0, len(self.art_text), 80)))
+
+    def _make_from_image(self):
+        if not self.art_text:
+            messagebox.showwarning("画像なし", "先に画像を選んでください")
+            return
+        self._render_art()
+        after = self.after_text.get("1.0", "end").strip()
+        text = self.art_text + (after + " " if after else "")
+        try:
+            self._set_url(lib.make_vector_book(text, payload="p")["url"])
+        except Exception as e:
+            messagebox.showerror("エラー", str(e))
+
+    def _decode(self):
+        url = self.decode_input.get("1.0", "end").strip()
+        if not url:
+            return
+        try:
+            result = lib._decode_any(url)
+            text = result.get("text") or result.get("page") or str(result)
+        except Exception as e:
+            messagebox.showerror("エラー", str(e))
+            return
+        self.decode_output.delete("1.0", "end")
+        self.decode_output.insert("1.0", text)
+
+
+if __name__ == "__main__":
+    App().mainloop()

@@ -1,0 +1,5 @@
+pillow
+numpy
+cutlet==0.5.2
+fugashi==1.5.2
+unidic-lite==1.0.8
