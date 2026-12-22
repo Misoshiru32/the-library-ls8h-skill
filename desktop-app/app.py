@@ -6,6 +6,7 @@
 - 画像: 濃淡アスキーアートにして1ページ目に置く。後ろに文章も続けられる
 - 復号: リンクから本文を取り出す
 """
+import sys
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import webbrowser
@@ -134,8 +135,28 @@ class App(tk.Tk):
         return self.url_text.get("1.0", "end").strip()
 
     def _copy(self):
+        text = self._get_url()
+        # Tk's clipboard can truncate long text on Windows; use the
+        # Win32 clipboard directly there.
+        if sys.platform == "win32":
+            try:
+                import ctypes
+                user32 = ctypes.windll.user32
+                kernel32 = ctypes.windll.kernel32
+                data = text.encode("utf-16-le") + b"\x00\x00"
+                handle = kernel32.GlobalAlloc(0x0002, len(data))
+                ptr = kernel32.GlobalLock(handle)
+                ctypes.memmove(ptr, data, len(data))
+                kernel32.GlobalUnlock(handle)
+                user32.OpenClipboard(0)
+                user32.EmptyClipboard()
+                user32.SetClipboardData(13, handle)  # CF_UNICODETEXT
+                user32.CloseClipboard()
+                return
+            except Exception:
+                pass
         self.clipboard_clear()
-        self.clipboard_append(self._get_url())
+        self.clipboard_append(text)
 
     def _open(self):
         url = self._get_url()
