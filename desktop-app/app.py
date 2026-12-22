@@ -114,6 +114,25 @@ class App(tk.Tk):
         ttk.Scale(row, from_=0.1, to=0.95, variable=self.threshold,
                   length=120,
                   command=lambda _v: self._render_art()).pack(side="left")
+        row2 = ttk.Frame(tab)
+        row2.pack(fill="x", padx=8, pady=2)
+        ttk.Label(row2, text="大きさ").pack(side="left")
+        self.zoom = tk.DoubleVar(value=1.0)
+        ttk.Scale(row2, from_=0.2, to=2.0, variable=self.zoom, length=120,
+                  command=lambda _v: self._render_art()).pack(side="left")
+        ttk.Label(row2, text="左右").pack(side="left", padx=(12, 0))
+        self.offset_x = tk.IntVar(value=0)
+        ttk.Scale(row2, from_=-40, to=40, variable=self.offset_x,
+                  length=120,
+                  command=lambda _v: self._render_art()).pack(side="left")
+        ttk.Label(row2, text="上下").pack(side="left", padx=(12, 0))
+        self.offset_y = tk.IntVar(value=0)
+        ttk.Scale(row2, from_=-20, to=20, variable=self.offset_y,
+                  length=120,
+                  command=lambda _v: self._render_art()).pack(side="left")
+        ttk.Button(row2, text="リセット",
+                   command=self._reset_image_controls).pack(
+                       side="left", padx=12)
         self.art_preview = tk.Text(tab, height=22, wrap="none",
                                    font=("Consolas", 9))
         self.art_preview.pack(fill="both", expand=True, padx=8)
@@ -397,6 +416,14 @@ class App(tk.Tk):
         self.image_label.config(text=path)
         self._render_art()
 
+    def _reset_image_controls(self):
+        self.zoom.set(1.0)
+        self.offset_x.set(0)
+        self.offset_y.set(0)
+        self.threshold.set(0.75)
+        self.invert.set(False)
+        self._render_art()
+
     def _render_art(self):
         if not self.image_path:
             return
@@ -409,10 +436,15 @@ class App(tk.Tk):
                 im = Image.alpha_composite(bg, raw).convert("L")
                 # Fit into 80x40 dots preserving aspect (2 dots per
                 # character row), then OR vertical pairs.
-                scale = min(80 / im.width, 40 / im.height)
+                scale = min(80 / im.width, 40 / im.height) * self.zoom.get()
                 w = max(1, round(im.width * scale))
                 h = max(1, round(im.height * scale))
                 small = im.resize((w, h), Image.LANCZOS)
+                canvas = Image.new("L", (80, 40), 255)
+                canvas.paste(small, ((80 - w) // 2 + self.offset_x.get(),
+                                     (40 - h) // 2 + self.offset_y.get()))
+                small = canvas
+                w, h = 80, 40
                 arr = np.array(small, dtype=float)
                 # Adaptive threshold: light-gray dots on white need a
                 # high cutoff or the shape thins out and breaks.
@@ -431,7 +463,9 @@ class App(tk.Tk):
             else:
                 lines = img.image_to_lines(
                     self.image_path, invert=self.invert.get(),
-                    threshold=self.threshold.get())
+                    threshold=self.threshold.get(), zoom=self.zoom.get(),
+                    offset_x=self.offset_x.get(),
+                    offset_y=self.offset_y.get())
                 self.art_text = img.page_text(lines)
         except Exception as e:
             self.art_text = ""

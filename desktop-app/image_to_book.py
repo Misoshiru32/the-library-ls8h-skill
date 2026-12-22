@@ -13,7 +13,7 @@ RAMP = [" ", ".", ",", ":", "i", "c", "o", "m", "w"]
 
 
 def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP,
-                   threshold=0.75):
+                   threshold=0.75, zoom=1.0, offset_x=0, offset_y=0):
     from PIL import Image
     import numpy as np
 
@@ -23,10 +23,16 @@ def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP,
     # Fit inside width x rows*2 dots (2 dots per character row vertically),
     # preserving aspect, then center.
     dot_h = rows * 2
-    scale = min(width / im.width, dot_h / im.height)
+    scale = min(width / im.width, dot_h / im.height) * zoom
     w = max(1, round(im.width * scale))
     h = max(1, round(im.height * scale))
     small = im.resize((w, h), Image.LANCZOS)
+    # Place on a full-page canvas so zoom/offset can crop at edges.
+    canvas = Image.new("L", (width, dot_h), 255)
+    canvas.paste(small, ((width - w) // 2 + offset_x,
+                         (dot_h - h) // 2 + offset_y))
+    small = canvas
+    w, h = width, dot_h
     a = np.array(small, dtype=float) / 255.0
     # Contrast stretch so light-gray art on white still reads as dark.
     lo, hi = np.percentile(a, 1), np.percentile(a, 99)
@@ -48,9 +54,6 @@ def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP,
             idx = int(round((1.0 - v) * (len(ramp) - 1)))
             chars.append(ramp[idx])
         lines.append("".join(chars))
-    # Center horizontally in width.
-    pad = (width - w) // 2
-    lines = [" " * pad + line for line in lines]
     return lines
 
 
