@@ -16,7 +16,9 @@ def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP):
     from PIL import Image
     import numpy as np
 
-    im = Image.open(path).convert("L")
+    raw = Image.open(path).convert("RGBA")
+    bg = Image.new("RGBA", raw.size, (255, 255, 255, 255))
+    im = Image.alpha_composite(bg, raw).convert("L")
     # Fit inside width x rows*2 dots (2 dots per character row vertically),
     # preserving aspect, then center.
     dot_h = rows * 2

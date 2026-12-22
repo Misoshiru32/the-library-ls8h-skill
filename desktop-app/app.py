@@ -228,13 +228,38 @@ class App(tk.Tk):
         after = self.after_text.get("1.0", "end").strip()
         self._show_preview(self.art_text + (after + " " if after else ""))
 
+    def _warn_dropped(self, text):
+        dropped = sorted({ch for ch in text
+                          if ch not in lib.ALPHABET
+                          and not ("A" <= ch <= "Z")
+                          and ch not in "\n\t"})
+        if dropped:
+            messagebox.showwarning(
+                "使えない文字",
+                "図書館の文字集合にない文字は落ちます: "
+                + " ".join(dropped[:20]))
+
+    def _verify_url(self, url, expected):
+        """Round-trip check: decode the link and compare the head."""
+        try:
+            result = lib._decode_any(url)
+            page = result.get("page") or ""
+            ok = page.startswith(expected[:200])
+            self.url_len.config(
+                text=f"{len(url)}文字 / 検証{'OK' if ok else '不一致'}")
+        except Exception:
+            self.url_len.config(text=f"{len(url)}文字 / 検証失敗")
+
     def _make_from_text(self):
         text = self.text_input.get("1.0", "end").strip("\n")
         if not text.strip():
             messagebox.showwarning("入力なし", "文章を入れてください")
             return
+        self._warn_dropped(text)
         try:
-            self._set_url(encode_text(text, self.trailing.get()))
+            url = encode_text(text, self.trailing.get())
+            self._set_url(url)
+            self._verify_url(url, prepare_text(text, self.trailing.get()))
         except Exception as e:
             messagebox.showerror("エラー", str(e))
 
@@ -255,7 +280,9 @@ class App(tk.Tk):
             if self.binary.get():
                 from PIL import Image
                 import numpy as np
-                im = Image.open(self.image_path).convert("L")
+                raw = Image.open(self.image_path).convert("RGBA")
+                bg = Image.new("RGBA", raw.size, (255, 255, 255, 255))
+                im = Image.alpha_composite(bg, raw).convert("L")
                 # Fit into 80x40 dots preserving aspect (2 dots per
                 # character row), then OR vertical pairs.
                 scale = min(80 / im.width, 40 / im.height)
@@ -278,6 +305,7 @@ class App(tk.Tk):
                 lines = img.image_to_lines(self.image_path)
                 self.art_text = img.page_text(lines)
         except Exception as e:
+            self.art_text = ""
             messagebox.showerror("エラー", str(e))
             return
         self.art_preview.delete("1.0", "end")
@@ -305,7 +333,7 @@ class App(tk.Tk):
             return
         try:
             result = lib._decode_any(url)
-            if "digits" in result:
+            if result.get("form") == "vector":
                 # Reconstruct every page the link specifies, not just
                 # the first, and lay it out as 80-char rows.
                 total = 42 + result["start"] + len(result["digits"])
