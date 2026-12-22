@@ -27,7 +27,7 @@ jobs:
         run: >
           python -m PyInstaller --onefile --windowed
           --name library-link-maker
-          --collect-data unidic_lite --collect-data cutlet app.py
+          --collect-all unidic_lite --collect-all cutlet --collect-all fugashi --hidden-import unidic_lite.unidic app.py
       - name: Publish release asset
         env:
           GH_TOKEN: ${{ github.token }}
