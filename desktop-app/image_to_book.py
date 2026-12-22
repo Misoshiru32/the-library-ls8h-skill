@@ -13,13 +13,23 @@ RAMP = [" ", ".", ",", ":", "i", "c", "o", "m", "w"]
 
 
 def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP,
-                   threshold=0.75, zoom=1.0, offset_x=0, offset_y=0):
+                   threshold=0.75, zoom=1.0, offset_x=0, offset_y=0,
+                   trim=True):
     from PIL import Image
     import numpy as np
 
     raw = Image.open(path).convert("RGBA")
     bg = Image.new("RGBA", raw.size, (255, 255, 255, 255))
     im = Image.alpha_composite(bg, raw).convert("L")
+    if trim:
+        # Crop surrounding white margin so the art fills the page.
+        import numpy as _np
+        a0 = _np.array(im)
+        mask = a0 < 250
+        if mask.any():
+            ys, xs = _np.where(mask)
+            im = im.crop((xs.min(), ys.min(),
+                          xs.max() + 1, ys.max() + 1))
     # Fit inside width x rows*2 dots (2 dots per character row vertically),
     # preserving aspect, then center.
     dot_h = rows * 2

@@ -106,6 +106,9 @@ class App(tk.Tk):
         ttk.Checkbutton(row, text="モノクロ (o一色)",
                         variable=self.binary,
                         command=self._render_art).pack(side="left", padx=8)
+        self.trim = tk.BooleanVar(value=True)
+        ttk.Checkbutton(row, text="周りの空白を切る", variable=self.trim,
+                        command=self._render_art).pack(side="left", padx=8)
         self.invert = tk.BooleanVar(value=False)
         ttk.Checkbutton(row, text="明暗反転", variable=self.invert,
                         command=self._render_art).pack(side="left", padx=8)
@@ -434,6 +437,13 @@ class App(tk.Tk):
                 raw = Image.open(self.image_path).convert("RGBA")
                 bg = Image.new("RGBA", raw.size, (255, 255, 255, 255))
                 im = Image.alpha_composite(bg, raw).convert("L")
+                if self.trim.get():
+                    a0 = np.array(im)
+                    mask = a0 < 250
+                    if mask.any():
+                        ys, xs = np.where(mask)
+                        im = im.crop((xs.min(), ys.min(),
+                                      xs.max() + 1, ys.max() + 1))
                 # Fit into 80x40 dots preserving aspect (2 dots per
                 # character row), then OR vertical pairs.
                 scale = min(78 / im.width,
@@ -466,7 +476,7 @@ class App(tk.Tk):
                     self.image_path, invert=self.invert.get(),
                     threshold=self.threshold.get(), zoom=self.zoom.get(),
                     offset_x=self.offset_x.get(),
-                    offset_y=self.offset_y.get())
+                    offset_y=self.offset_y.get(), trim=self.trim.get())
                 self.art_text = img.page_text(lines)
         except Exception as e:
             self.art_text = ""
