@@ -276,7 +276,9 @@ class App(tk.Tk):
             messagebox.showerror("エラー", str(e))
 
     def _decode(self):
-        url = self.decode_input.get("1.0", "end").strip()
+        # Remove whitespace/newlines that may sneak in when copying
+        # a wrapped long URL.
+        url = "".join(self.decode_input.get("1.0", "end").split())
         if not url:
             return
         try:
