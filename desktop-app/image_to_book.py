@@ -69,8 +69,8 @@ def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP,
     return lines
 
 
-def page_text(lines, width=80, page_rows=40):
-    top = max(0, (page_rows - len(lines)) // 2)
+def page_text(lines, width=80, page_rows=40, top_offset=0):
+    top = max(0, (page_rows - len(lines)) // 2 + top_offset)
     page = [" " * width] * top + lines
     page = page[:page_rows]
     page += [" " * width] * (page_rows - len(page))

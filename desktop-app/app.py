@@ -130,7 +130,7 @@ class App(tk.Tk):
                   command=lambda _v: self._render_art()).pack(side="left")
         ttk.Label(row2, text="上下").pack(side="left", padx=(12, 0))
         self.offset_y = tk.IntVar(value=0)
-        ttk.Scale(row2, from_=-20, to=20, variable=self.offset_y,
+        ttk.Scale(row2, from_=-10, to=10, variable=self.offset_y,
                   length=120,
                   command=lambda _v: self._render_art()).pack(side="left")
         ttk.Button(row2, text="リセット",
@@ -453,7 +453,7 @@ class App(tk.Tk):
                 small = im.resize((w, h), Image.LANCZOS)
                 canvas = Image.new("L", (80, 40), 255)
                 canvas.paste(small, ((80 - w) // 2 + self.offset_x.get(),
-                                     (40 - h) // 2 + self.offset_y.get()))
+                                     (40 - h) // 2))
                 small = canvas
                 w, h = 80, 40
                 arr = np.array(small, dtype=float)
@@ -470,14 +470,16 @@ class App(tk.Tk):
                 pad = (80 - w) // 2
                 lines = [" " * pad + "".join("o" if v else " " for v in row)
                          for row in a]
-                self.art_text = img.page_text(lines)
+                self.art_text = img.page_text(
+                    lines, top_offset=self.offset_y.get())
             else:
                 lines = img.image_to_lines(
                     self.image_path, invert=self.invert.get(),
                     threshold=self.threshold.get(), zoom=self.zoom.get(),
                     offset_x=self.offset_x.get(),
-                    offset_y=self.offset_y.get(), trim=self.trim.get())
-                self.art_text = img.page_text(lines)
+                    offset_y=0, trim=self.trim.get())
+                self.art_text = img.page_text(
+                    lines, top_offset=self.offset_y.get())
         except Exception as e:
             self.art_text = ""
             messagebox.showerror("エラー", str(e))
