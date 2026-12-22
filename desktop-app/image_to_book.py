@@ -23,7 +23,9 @@ def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP,
     # Fit inside width x rows*2 dots (2 dots per character row vertically),
     # preserving aspect, then center.
     dot_h = rows * 2
-    scale = min(width / im.width, dot_h / im.height) * zoom
+    # Leave a small margin so the art does not touch the page edges.
+    scale = min((width - 2) / im.width,
+                (dot_h - 2) / im.height) * zoom
     w = max(1, round(im.width * scale))
     h = max(1, round(im.height * scale))
     small = im.resize((w, h), Image.LANCZOS)

@@ -436,7 +436,8 @@ class App(tk.Tk):
                 im = Image.alpha_composite(bg, raw).convert("L")
                 # Fit into 80x40 dots preserving aspect (2 dots per
                 # character row), then OR vertical pairs.
-                scale = min(80 / im.width, 40 / im.height) * self.zoom.get()
+                scale = min(78 / im.width,
+                            38 / im.height) * self.zoom.get()
                 w = max(1, round(im.width * scale))
                 h = max(1, round(im.height * scale))
                 small = im.resize((w, h), Image.LANCZOS)
