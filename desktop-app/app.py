@@ -6,6 +6,9 @@
 - 画像: 濃淡アスキーアートにして1ページ目に置く。後ろに文章も続けられる
 - 復号: リンクから本文を取り出す
 """
+import datetime
+import json
+import os
 import sys
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -50,6 +53,7 @@ class App(tk.Tk):
         self._text_tab(nb)
         self._image_tab(nb)
         self._decode_tab(nb)
+        self._ledger_tab(nb)
 
         frame = ttk.Frame(self)
         frame.pack(fill="x", padx=8, pady=(0, 8))
@@ -100,7 +104,16 @@ class App(tk.Tk):
         self.image_label.pack(side="left", padx=8)
         self.binary = tk.BooleanVar(value=False)
         ttk.Checkbutton(row, text="モノクロ (o一色)",
-                        variable=self.binary).pack(side="left", padx=8)
+                        variable=self.binary,
+                        command=self._render_art).pack(side="left", padx=8)
+        self.invert = tk.BooleanVar(value=False)
+        ttk.Checkbutton(row, text="明暗反転", variable=self.invert,
+                        command=self._render_art).pack(side="left", padx=8)
+        ttk.Label(row, text="しきい値").pack(side="left", padx=(8, 0))
+        self.threshold = tk.DoubleVar(value=0.75)
+        ttk.Scale(row, from_=0.1, to=0.95, variable=self.threshold,
+                  length=120,
+                  command=lambda _v: self._render_art()).pack(side="left")
         self.art_preview = tk.Text(tab, height=22, wrap="none",
                                    font=("Consolas", 9))
         self.art_preview.pack(fill="both", expand=True, padx=8)
@@ -127,10 +140,121 @@ class App(tk.Tk):
                                      font=("Consolas", 10))
         self.decode_output.pack(fill="both", expand=True, padx=8, pady=(0, 8))
 
-    def _set_url(self, url):
+    # --- ledger ---------------------------------------------------
+    LEDGER_PATH = os.path.join(os.path.expanduser("~"),
+                               ".library-link-maker-ledger.jsonl")
+
+    def _ledger_tab(self, nb):
+        tab = ttk.Frame(nb)
+        nb.add(tab, text="控え帳")
+        self.ledger_list = tk.Listbox(tab, height=20)
+        self.ledger_list.pack(fill="both", expand=True, padx=8, pady=8)
+        row = ttk.Frame(tab)
+        row.pack(fill="x", padx=8, pady=(0, 8))
+        ttk.Button(row, text="コピー",
+                   command=self._ledger_copy).pack(side="left")
+        ttk.Button(row, text="ブラウザで開く",
+                   command=self._ledger_open).pack(side="left", padx=4)
+        ttk.Button(row, text="削除",
+                   command=self._ledger_delete).pack(side="left", padx=4)
+        ttk.Button(row, text="書き出し",
+                   command=self._ledger_export).pack(side="left", padx=4)
+        ttk.Button(row, text="読み込み",
+                   command=self._ledger_import).pack(side="left", padx=4)
+        self._ledger_refresh()
+
+    def _ledger_entries(self):
+        entries = []
+        try:
+            with open(self.LEDGER_PATH, encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if line:
+                        entries.append(json.loads(line))
+        except (OSError, ValueError):
+            pass
+        return entries
+
+    def _ledger_write(self, entries):
+        with open(self.LEDGER_PATH, "w", encoding="utf-8") as f:
+            for e in entries:
+                f.write(json.dumps(e, ensure_ascii=False) + "\n")
+
+    def _ledger_refresh(self):
+        if not hasattr(self, "ledger_list"):
+            return
+        self.ledger_list.delete(0, "end")
+        for e in self._ledger_entries():
+            self.ledger_list.insert(
+                "end", f"{e.get('at', '')}  {e.get('title', '')}  "
+                       f"({len(e.get('url', ''))}文字)")
+
+    def _ledger_selected(self):
+        sel = self.ledger_list.curselection()
+        entries = self._ledger_entries()
+        if not sel or sel[0] >= len(entries):
+            return None
+        return entries[sel[0]]
+
+    def _ledger_copy(self):
+        e = self._ledger_selected()
+        if e:
+            self._set_url(e["url"], record=False)
+            self._copy()
+
+    def _ledger_open(self):
+        e = self._ledger_selected()
+        if e:
+            webbrowser.open(e["url"])
+
+    def _ledger_delete(self):
+        sel = self.ledger_list.curselection()
+        if not sel:
+            return
+        entries = self._ledger_entries()
+        del entries[sel[0]]
+        self._ledger_write(entries)
+        self._ledger_refresh()
+
+    def _ledger_export(self):
+        path = filedialog.asksaveasfilename(
+            defaultextension=".json", filetypes=[("JSON", "*.json")])
+        if path:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(self._ledger_entries(), f, ensure_ascii=False,
+                          indent=1)
+
+    def _ledger_import(self):
+        path = filedialog.askopenfilename(
+            filetypes=[("JSON", "*.json"), ("すべて", "*.*")])
+        if not path:
+            return
+        try:
+            with open(path, encoding="utf-8") as f:
+                imported = json.load(f)
+            entries = self._ledger_entries() + [
+                e for e in imported if isinstance(e, dict) and e.get("url")]
+            self._ledger_write(entries)
+            self._ledger_refresh()
+        except Exception as e:
+            messagebox.showerror("エラー", str(e))
+
+    def _set_url(self, url, title="", record=True):
         self.url_text.delete("1.0", "end")
         self.url_text.insert("1.0", url)
         self.url_len.config(text=f"{len(url)}文字")
+        if record:
+            entry = {
+                "at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+                "title": (title or url)[:60],
+                "url": url,
+            }
+            try:
+                with open(self.LEDGER_PATH, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            except OSError:
+                pass
+            self._ledger_refresh()
 
     def _get_url(self):
         return self.url_text.get("1.0", "end").strip()
@@ -258,7 +382,7 @@ class App(tk.Tk):
         self._warn_dropped(text)
         try:
             url = encode_text(text, self.trailing.get())
-            self._set_url(url)
+            self._set_url(url, title=text.strip()[:60])
             self._verify_url(url, prepare_text(text, self.trailing.get()))
         except Exception as e:
             messagebox.showerror("エラー", str(e))
@@ -292,8 +416,11 @@ class App(tk.Tk):
                 arr = np.array(small, dtype=float)
                 # Adaptive threshold: light-gray dots on white need a
                 # high cutoff or the shape thins out and breaks.
-                threshold = arr.min() + 0.75 * (arr.max() - arr.min())
+                threshold = arr.min() + self.threshold.get() * (
+                    arr.max() - arr.min())
                 a = arr < threshold
+                if self.invert.get():
+                    a = ~a
                 if h % 2:
                     a = np.vstack([a, np.zeros((1, w), dtype=bool)])
                 a = a.reshape(-1, 2, w).any(axis=1)
@@ -302,7 +429,8 @@ class App(tk.Tk):
                          for row in a]
                 self.art_text = img.page_text(lines)
             else:
-                lines = img.image_to_lines(self.image_path)
+                lines = img.image_to_lines(
+                    self.image_path, invert=self.invert.get())
                 self.art_text = img.page_text(lines)
         except Exception as e:
             self.art_text = ""
@@ -321,7 +449,8 @@ class App(tk.Tk):
         after = self.after_text.get("1.0", "end").strip()
         text = self.art_text + (after + " " if after else "")
         try:
-            self._set_url(lib.make_vector_book(text, payload="p")["url"])
+            self._set_url(lib.make_vector_book(text, payload="p")["url"],
+                          title=os.path.basename(self.image_path or "image"))
         except Exception as e:
             messagebox.showerror("エラー", str(e))
 
