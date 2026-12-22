@@ -25,6 +25,10 @@ def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP):
     h = max(1, round(im.height * scale))
     small = im.resize((w, h), Image.LANCZOS)
     a = np.array(small, dtype=float) / 255.0
+    # Contrast stretch so light-gray art on white still reads as dark.
+    lo, hi = np.percentile(a, 1), np.percentile(a, 99)
+    if hi > lo:
+        a = np.clip((a - lo) / (hi - lo), 0.0, 1.0)
     if invert:
         a = 1.0 - a
     # Average vertical pairs into one character row.
