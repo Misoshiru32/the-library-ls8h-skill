@@ -38,10 +38,16 @@ def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP,
                 (dot_h - 2) / im.height) * zoom
     w = max(1, round(im.width * scale))
     h = max(1, round(im.height * scale))
+    # Never crop: cap zoom so the whole art stays on the page.
+    if w > width or h > dot_h:
+        shrink = min(width / w, dot_h / h)
+        w = max(1, int(w * shrink))
+        h = max(1, int(h * shrink))
     small = im.resize((w, h), Image.LANCZOS)
-    # Place on a full-page canvas so zoom/offset can crop at edges.
+    # Place on a full-page canvas; offset is clamped inside.
     canvas = Image.new("L", (width, dot_h), 255)
-    canvas.paste(small, ((width - w) // 2 + offset_x,
+    ox = min(max(offset_x, -(width - w) // 2), (width - w) // 2)
+    canvas.paste(small, ((width - w) // 2 + ox,
                          (dot_h - h) // 2 + offset_y))
     small = canvas
     w, h = width, dot_h
@@ -70,7 +76,8 @@ def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP,
 
 
 def page_text(lines, width=80, page_rows=40, top_offset=0):
-    top = max(0, (page_rows - len(lines)) // 2 + top_offset)
+    top = min(max(0, (page_rows - len(lines)) // 2 + top_offset),
+              max(0, page_rows - len(lines)))
     page = [" " * width] * top + lines
     page = page[:page_rows]
     page += [" " * width] * (page_rows - len(page))

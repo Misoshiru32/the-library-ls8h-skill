@@ -124,12 +124,12 @@ class App(tk.Tk):
         ttk.Scale(row2, from_=0.2, to=2.0, variable=self.zoom, length=120,
                   command=lambda _v: self._render_art()).pack(side="left")
         ttk.Label(row2, text="左右").pack(side="left", padx=(12, 0))
-        self.offset_x = tk.IntVar(value=0)
+        self.offset_x = tk.DoubleVar(value=0)
         ttk.Scale(row2, from_=-40, to=40, variable=self.offset_x,
                   length=120,
                   command=lambda _v: self._render_art()).pack(side="left")
         ttk.Label(row2, text="上下").pack(side="left", padx=(12, 0))
-        self.offset_y = tk.IntVar(value=0)
+        self.offset_y = tk.DoubleVar(value=0)
         ttk.Scale(row2, from_=-10, to=10, variable=self.offset_y,
                   length=120,
                   command=lambda _v: self._render_art()).pack(side="left")
@@ -450,9 +450,15 @@ class App(tk.Tk):
                             38 / im.height) * self.zoom.get()
                 w = max(1, round(im.width * scale))
                 h = max(1, round(im.height * scale))
+                if w > 80 or h > 40:
+                    shrink = min(80 / w, 40 / h)
+                    w = max(1, int(w * shrink))
+                    h = max(1, int(h * shrink))
                 small = im.resize((w, h), Image.LANCZOS)
                 canvas = Image.new("L", (80, 40), 255)
-                canvas.paste(small, ((80 - w) // 2 + self.offset_x.get(),
+                ox = min(max(round(self.offset_x.get()),
+                             -(80 - w) // 2), (80 - w) // 2)
+                canvas.paste(small, ((80 - w) // 2 + ox,
                                      (40 - h) // 2))
                 small = canvas
                 w, h = 80, 40
@@ -471,15 +477,15 @@ class App(tk.Tk):
                 lines = [" " * pad + "".join("o" if v else " " for v in row)
                          for row in a]
                 self.art_text = img.page_text(
-                    lines, top_offset=self.offset_y.get())
+                    lines, top_offset=round(self.offset_y.get()))
             else:
                 lines = img.image_to_lines(
                     self.image_path, invert=self.invert.get(),
                     threshold=self.threshold.get(), zoom=self.zoom.get(),
-                    offset_x=self.offset_x.get(),
+                    offset_x=round(self.offset_x.get()),
                     offset_y=0, trim=self.trim.get())
                 self.art_text = img.page_text(
-                    lines, top_offset=self.offset_y.get())
+                    lines, top_offset=round(self.offset_y.get()))
         except Exception as e:
             self.art_text = ""
             messagebox.showerror("エラー", str(e))
