@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""Convert an image to ASCII-art book text (80x40 page) for the-library.
+
+Grayscale is mapped to a character ramp using only the library alphabet.
+Rows default to 20 (half of 40) because book characters are about twice
+as tall as wide; the art is centered vertically on the page.
+"""
+import argparse
+import sys
+
+# Light to dark, by approximate ink coverage in a monospace font.
+RAMP = [" ", ".", ",", ":", "i", "c", "o", "m", "w"]
+
+
+def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP):
+    from PIL import Image
+    import numpy as np
+
+    im = Image.open(path).convert("L")
+    # Fit inside width x rows*2 dots (2 dots per character row vertically),
+    # preserving aspect, then center.
+    dot_h = rows * 2
+    scale = min(width / im.width, dot_h / im.height)
+    w = max(1, round(im.width * scale))
+    h = max(1, round(im.height * scale))
+    small = im.resize((w, h), Image.LANCZOS)
+    a = np.array(small, dtype=float) / 255.0
+    if invert:
+        a = 1.0 - a
+    # Average vertical pairs into one character row.
+    if h % 2:
+        a = np.vstack([a, np.ones((1, w))])
+    a = a.reshape(-1, 2, w).mean(axis=1)
+    lines = []
+    for row in a:
+        chars = []
+        for v in row:
+            idx = int(round((1.0 - v) * (len(ramp) - 1)))
+            chars.append(ramp[idx])
+        lines.append("".join(chars))
+    # Center horizontally in width.
+    pad = (width - w) // 2
+    lines = [" " * pad + line for line in lines]
+    return lines
+
+
+def page_text(lines, width=80, page_rows=40):
+    top = max(0, (page_rows - len(lines)) // 2)
+    page = [" " * width] * top + lines
+    page = page[:page_rows]
+    page += [" " * width] * (page_rows - len(page))
+    return "".join(line.ljust(width)[:width] for line in page)
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("image")
+    p.add_argument("--width", type=int, default=80)
+    p.add_argument("--rows", type=int, default=20,
+                   help="character rows for the art (default 20)")
+    p.add_argument("--invert", action="store_true",
+                   help="invert light/dark")
+    p.add_argument("--out", help="write page text to file")
+    args = p.parse_args(argv)
+    lines = image_to_lines(args.image, args.width, args.rows, args.invert)
+    text = page_text(lines, args.width)
+    if args.out:
+        with open(args.out, "w") as f:
+            f.write(text)
+    else:
+        for line in lines:
+            print(line.rstrip())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

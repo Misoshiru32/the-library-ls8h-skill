@@ -33,7 +33,7 @@ description: バベルの図書館型サイト the-library.ls8h.com のURL仕組
 
 ## 道具の使い方
 
-道具は `scripts/library_url.py`（符号化・復号）と `scripts/romaji.py`（日本語→ローマ字）。
+道具は `scripts/library_url.py`（符号化・復号）と `scripts/romaji.py`（日本語→ローマ字）と `scripts/image_to_book.py`（画像→濃淡アスキーアート。明るさを空白・`.`・`,`・`:`・`i`・`c`・`o`・`m`・`w` の9段階に写し、文字の縦横比に合わせて縦を半分に圧縮して80×40ページ中央に置く。`--out` で出した本文を encode --file --no-trailing-space へ渡す）。
 直したら `scripts/selftest.py` を回す。環境が欠けたら `scripts/setup.sh` で作り直す
 （cutlet 0.5.2 / fugashi 1.5.2 / unidic-lite 1.0.8 / fflate 0.8.4 に固定。
 fflateの版はz形式のバイト一致に効くので勝手に上げない）。
