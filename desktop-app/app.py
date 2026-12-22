@@ -44,13 +44,17 @@ class App(tk.Tk):
 
         frame = ttk.Frame(self)
         frame.pack(fill="x", padx=8, pady=(0, 8))
-        ttk.Label(frame, text="リンク:").pack(side="left")
-        self.url_var = tk.StringVar()
-        ttk.Entry(frame, textvariable=self.url_var).pack(
-            side="left", fill="x", expand=True, padx=4)
-        ttk.Button(frame, text="コピー", command=self._copy).pack(side="left")
-        ttk.Button(frame, text="ブラウザで開く",
+        ttk.Label(frame, text="リンク:").pack(anchor="w")
+        # Multi-line so long URLs wrap and stay fully visible/selectable.
+        self.url_text = tk.Text(frame, height=4, wrap="char")
+        self.url_text.pack(fill="x", pady=4)
+        row = ttk.Frame(frame)
+        row.pack(fill="x")
+        ttk.Button(row, text="コピー", command=self._copy).pack(side="left")
+        ttk.Button(row, text="ブラウザで開く",
                    command=self._open).pack(side="left", padx=4)
+        self.url_len = ttk.Label(row, text="")
+        self.url_len.pack(side="left", padx=8)
 
     def _text_tab(self, nb):
         tab = ttk.Frame(nb)
@@ -106,14 +110,19 @@ class App(tk.Tk):
         self.decode_output.pack(fill="both", expand=True, padx=8, pady=(0, 8))
 
     def _set_url(self, url):
-        self.url_var.set(url)
+        self.url_text.delete("1.0", "end")
+        self.url_text.insert("1.0", url)
+        self.url_len.config(text=f"{len(url)}文字")
+
+    def _get_url(self):
+        return self.url_text.get("1.0", "end").strip()
 
     def _copy(self):
         self.clipboard_clear()
-        self.clipboard_append(self.url_var.get())
+        self.clipboard_append(self._get_url())
 
     def _open(self):
-        url = self.url_var.get().strip()
+        url = self._get_url()
         if url:
             webbrowser.open(url)
 
