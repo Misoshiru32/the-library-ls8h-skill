@@ -123,7 +123,8 @@ class App(tk.Tk):
         self.decode_input.pack(fill="x", padx=8)
         ttk.Button(tab, text="本文を取り出す",
                    command=self._decode).pack(pady=8)
-        self.decode_output = tk.Text(tab, height=20, wrap="word")
+        self.decode_output = tk.Text(tab, height=20, wrap="none",
+                                     font=("Consolas", 10))
         self.decode_output.pack(fill="both", expand=True, padx=8, pady=(0, 8))
 
     def _set_url(self, url):
@@ -304,7 +305,21 @@ class App(tk.Tk):
             return
         try:
             result = lib._decode_any(url)
-            text = result.get("text") or result.get("page") or str(result)
+            if "digits" in result:
+                # Reconstruct every page the link specifies, not just
+                # the first, and lay it out as 80-char rows.
+                total = 42 + result["start"] + len(result["digits"])
+                pages = (total + 3199) // 3200
+                text = "".join(
+                    lib.vector_page_text(
+                        result["coords"], result["book_id"], p,
+                        result["head"], result["digits"], result["start"])
+                    for p in range(1, pages + 1))[:total]
+            else:
+                text = result.get("text") or result.get("page") \
+                    or str(result)
+            text = "\n".join(text[i:i + 80]
+                             for i in range(0, len(text), 80))
         except Exception as e:
             messagebox.showerror("エラー", str(e))
             return
