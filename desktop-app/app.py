@@ -14,7 +14,7 @@ import library_url as lib
 import image_to_book as img
 
 
-def encode_text(text, trailing_space=True):
+def prepare_text(text, trailing_space=True):
     if "\n" in text:
         # Multi-line input (ASCII art): pad each line to the 80-char
         # page width so rows do not shift and collapse the shape.
@@ -26,6 +26,11 @@ def encode_text(text, trailing_space=True):
         trailing_space = False
     if trailing_space and not text.endswith(" "):
         text = text + " "
+    return text
+
+
+def encode_text(text, trailing_space=True):
+    text = prepare_text(text, trailing_space)
     if len(text) <= 231:
         return lib.make_book_starting_with(text)["url"]
     return lib.make_vector_book(text, payload="p")["url"]
@@ -76,8 +81,12 @@ class App(tk.Tk):
         self.trailing = tk.BooleanVar(value=True)
         ttk.Checkbutton(tab, text="末尾に空白を足す (続きの文字を防ぐ)",
                         variable=self.trailing).pack(anchor="w", padx=8)
-        ttk.Button(tab, text="本リンクを作る",
-                   command=self._make_from_text).pack(pady=8)
+        row = ttk.Frame(tab)
+        row.pack(pady=8)
+        ttk.Button(row, text="プレビュー",
+                   command=self._preview_from_text).pack(side="left", padx=4)
+        ttk.Button(row, text="本リンクを作る",
+                   command=self._make_from_text).pack(side="left", padx=4)
 
     def _image_tab(self, nb):
         tab = ttk.Frame(nb)
@@ -98,8 +107,12 @@ class App(tk.Tk):
                   ).pack(anchor="w", padx=8, pady=4)
         self.after_text = tk.Text(tab, height=4, wrap="word")
         self.after_text.pack(fill="x", padx=8)
-        ttk.Button(tab, text="本リンクを作る",
-                   command=self._make_from_image).pack(pady=8)
+        row = ttk.Frame(tab)
+        row.pack(pady=8)
+        ttk.Button(row, text="プレビュー",
+                   command=self._preview_from_image).pack(side="left", padx=4)
+        ttk.Button(row, text="本リンクを作る",
+                   command=self._make_from_image).pack(side="left", padx=4)
 
     def _decode_tab(self, nb):
         tab = ttk.Frame(nb)
@@ -145,6 +158,53 @@ class App(tk.Tk):
             return
         self.text_input.delete("1.0", "end")
         self.text_input.insert("1.0", converted)
+
+    def _show_preview(self, text):
+        """Show text laid out as book pages (80 chars x 40 lines)."""
+        pages = [text[i:i + 3200] for i in range(0, len(text), 3200)] or [""]
+        win = tk.Toplevel(self)
+        win.title("プレビュー")
+        win.geometry("860x760")
+        state = {"page": 0}
+        body = tk.Text(win, wrap="none", font=("Consolas", 10))
+        body.pack(fill="both", expand=True, padx=8, pady=8)
+        bar = ttk.Frame(win)
+        bar.pack(fill="x", padx=8, pady=(0, 8))
+        label = ttk.Label(bar, text="")
+        label.pack(side="left", padx=8)
+
+        def render():
+            page = pages[state["page"]]
+            lines = [page[i:i + 80] for i in range(0, len(page), 80)]
+            body.delete("1.0", "end")
+            body.insert("1.0", "\n".join(lines))
+            label.config(text=f"{state['page'] + 1} / {len(pages)} ページ")
+
+        def move(delta):
+            state["page"] = min(max(0, state["page"] + delta),
+                                 len(pages) - 1)
+            render()
+
+        ttk.Button(bar, text="前のページ",
+                   command=lambda: move(-1)).pack(side="left")
+        ttk.Button(bar, text="次のページ",
+                   command=lambda: move(1)).pack(side="left", padx=4)
+        render()
+
+    def _preview_from_text(self):
+        text = self.text_input.get("1.0", "end").strip("\n")
+        if not text.strip():
+            messagebox.showwarning("入力なし", "文章を入れてください")
+            return
+        self._show_preview(prepare_text(text, self.trailing.get()))
+
+    def _preview_from_image(self):
+        if not self.art_text:
+            messagebox.showwarning("画像なし", "先に画像を選んでください")
+            return
+        self._render_art()
+        after = self.after_text.get("1.0", "end").strip()
+        self._show_preview(self.art_text + (after + " " if after else ""))
 
     def _make_from_text(self):
         text = self.text_input.get("1.0", "end").strip("\n")
