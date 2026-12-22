@@ -67,7 +67,7 @@ python3 ~/workspace/custom-skills/the-library/scripts/selftest.py
 
 - 読めるローマ字を既定とする。cutlet（fugashi＋UniDic）で分かち書きと読みを決めるので、助詞は wa/e、長音は ou/oo、単語の区切りも自然になる。数字は読みに変換し（2026→nisennijuuroku）、句読点は 。→. 、→, ！→. ？→: に寄せて30文字に収める。
 - 漢字は読みに潰れるので復元はできない。完全復元が要る場合は別途符号化を設計する（1冊の情報量は約80万バイト分）。
-- 固有名詞や定番の読みは変換器が外すことがある（例: 海砂利→umijari、長久命→choukyuu inochi、3つ→santsu）。寿限無のような定番は kaijari、choukyuumei のように手で直してから符号化する。長い文章では変換結果全体を確認してから符号化する。
+- 固有名詞や定番の読みは変換器が外すことがある（例: 海砂利→umijari、長久命→choukyuu inochi、3つ→santsu、アメンボ赤いなあいうえお→amenbo akai naai ue o）。短い定番の言い回しは Muse が直接ローマ字化した方が正確で、数百文字以上の長い文章は道具で変換してから Muse が直す分担が安定する。長い文章では変換結果全体を確認してから符号化する。
 
 ## 失敗時の回復
 
