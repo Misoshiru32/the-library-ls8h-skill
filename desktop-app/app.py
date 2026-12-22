@@ -18,8 +18,11 @@ def encode_text(text, trailing_space=True):
     if "\n" in text:
         # Multi-line input (ASCII art): pad each line to the 80-char
         # page width so rows do not shift and collapse the shape.
-        text = "".join(line.ljust(80)[:80]
-                       for line in text.split("\n"))
+        # Lines longer than 80 wrap to the next page row: pad to a
+        # multiple of 80 instead of truncating.
+        text = "".join(
+            line.ljust(((len(line) + 79) // 80 or 1) * 80)
+            for line in text.split("\n"))
         trailing_space = False
     if trailing_space and not text.endswith(" "):
         text = text + " "
