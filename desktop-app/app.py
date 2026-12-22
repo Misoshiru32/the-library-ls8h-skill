@@ -44,7 +44,7 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("バベルの図書館リンクメーカー")
-        self.geometry("900x700")
+        self.geometry("960x780")
         self.image_path = None
         self.art_text = ""
 
@@ -133,7 +133,7 @@ class App(tk.Tk):
         ttk.Button(row2, text="リセット",
                    command=self._reset_image_controls).pack(
                        side="left", padx=12)
-        self.art_preview = tk.Text(tab, height=22, wrap="none",
+        self.art_preview = tk.Text(tab, height=18, wrap="none",
                                    font=("Consolas", 9))
         self.art_preview.pack(fill="both", expand=True, padx=8)
         ttk.Label(tab, text="絵の後ろに続ける文章 (任意、2ページ目から)"
