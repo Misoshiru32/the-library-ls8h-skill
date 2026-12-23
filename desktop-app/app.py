@@ -457,7 +457,7 @@ class App(tk.Tk):
                 small = im.resize((w, h), Image.LANCZOS)
                 canvas = Image.new("L", (80, 40), 255)
                 ox = min(max(round(self.offset_x.get()),
-                             -(80 - w) // 2), (80 - w) // 2)
+                             -((80 - w) // 2)), (80 - w) // 2)
                 canvas.paste(small, ((80 - w) // 2 + ox,
                                      (40 - h) // 2))
                 small = canvas

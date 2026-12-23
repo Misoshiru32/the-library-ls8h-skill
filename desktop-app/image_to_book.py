@@ -46,7 +46,7 @@ def image_to_lines(path, width=80, rows=20, invert=False, ramp=RAMP,
     small = im.resize((w, h), Image.LANCZOS)
     # Place on a full-page canvas; offset is clamped inside.
     canvas = Image.new("L", (width, dot_h), 255)
-    ox = min(max(offset_x, -(width - w) // 2), (width - w) // 2)
+    ox = min(max(offset_x, -((width - w) // 2)), (width - w) // 2)
     canvas.paste(small, ((width - w) // 2 + ox,
                          (dot_h - h) // 2 + offset_y))
     small = canvas
