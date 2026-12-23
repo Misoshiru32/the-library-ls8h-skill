@@ -40,6 +40,32 @@ def encode_text(text, trailing_space=True):
     return lib.make_vector_book(text, payload="p")["url"]
 
 
+def verify_roundtrip(url, expected, limit=6400):
+    """True if decoding url reproduces the start of expected.
+
+    Compare against the normalized text the book actually holds
+    (uppercase and full-width fold down, characters outside the
+    alphabet drop), so such input does not read as a mismatch.
+    Check up to two pages: image art is centered on page 1 behind
+    hundreds of leading spaces, so a short head check would pass
+    even if the art itself were broken.
+    """
+    check = lib.normalize(expected, limit=limit)
+    if not check:
+        return False
+    result = lib._decode_any(url)
+    if result.get("form") == "vector":
+        pages = (len(check) + 3199) // 3200
+        decoded = "".join(
+            lib.vector_page_text(result["coords"], result["book_id"], p,
+                                 result["head"], result["digits"],
+                                 result["start"])
+            for p in range(1, pages + 1))
+    else:
+        decoded = result.get("page") or ""
+    return decoded.startswith(check)
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -388,9 +414,7 @@ class App(tk.Tk):
     def _verify_url(self, url, expected):
         """Round-trip check: decode the link and compare the head."""
         try:
-            result = lib._decode_any(url)
-            page = result.get("page") or ""
-            ok = page.startswith(expected[:200])
+            ok = verify_roundtrip(url, expected)
             self.url_len.config(
                 text=f"{len(url)}文字 / 検証{'OK' if ok else '不一致'}")
         except Exception:
@@ -501,10 +525,14 @@ class App(tk.Tk):
             return
         self._render_art()
         after = self.after_text.get("1.0", "end").strip()
+        if after:
+            self._warn_dropped(after)
         text = self.art_text + (after + " " if after else "")
         try:
-            self._set_url(lib.make_vector_book(text, payload="p")["url"],
+            url = lib.make_vector_book(text, payload="p")["url"]
+            self._set_url(url,
                           title=os.path.basename(self.image_path or "image"))
+            self._verify_url(url, text)
         except Exception as e:
             messagebox.showerror("エラー", str(e))
 
