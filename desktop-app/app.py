@@ -66,6 +66,59 @@ def verify_roundtrip(url, expected, limit=6400):
     return decoded.startswith(check)
 
 
+def _is_ledger_entry(entry):
+    return (isinstance(entry, dict)
+            and isinstance(entry.get("url"), str)
+            and bool(entry["url"]))
+
+
+def parse_ledger_lines(lines):
+    """Parse ledger JSONL, skipping broken lines instead of losing
+    every entry after the first bad one. Returns (entries, skipped).
+    """
+    entries = []
+    skipped = 0
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            skipped += 1
+            continue
+        if _is_ledger_entry(entry):
+            entries.append(entry)
+        else:
+            skipped += 1
+    return entries, skipped
+
+
+def merge_ledger_entries(existing, imported):
+    """Append imported entries, skipping invalid ones and exact
+    duplicates (same at/title/url), so re-importing the same export
+    does not double the ledger. The same URL recorded at a different
+    time or under a different title stays a separate entry.
+    Returns (entries, added, skipped).
+    """
+    def key(entry):
+        return json.dumps(
+            [entry.get("at", ""), entry.get("title", ""), entry["url"]],
+            ensure_ascii=False, sort_keys=True)
+
+    seen = {key(e) for e in existing if _is_ledger_entry(e)}
+    entries = list(existing)
+    added = skipped = 0
+    for entry in imported:
+        if not _is_ledger_entry(entry) or key(entry) in seen:
+            skipped += 1
+            continue
+        seen.add(key(entry))
+        entries.append(entry)
+        added += 1
+    return entries, added, skipped
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -212,16 +265,11 @@ class App(tk.Tk):
         self._ledger_refresh()
 
     def _ledger_entries(self):
-        entries = []
         try:
             with open(self.LEDGER_PATH, encoding="utf-8") as f:
-                for line in f:
-                    line = line.strip()
-                    if line:
-                        entries.append(json.loads(line))
-        except (OSError, ValueError):
-            pass
-        return entries
+                return parse_ledger_lines(f)[0]
+        except OSError:
+            return []
 
     def _ledger_write(self, entries):
         with open(self.LEDGER_PATH, "w", encoding="utf-8") as f:
@@ -257,9 +305,9 @@ class App(tk.Tk):
 
     def _ledger_delete(self):
         sel = self.ledger_list.curselection()
-        if not sel:
-            return
         entries = self._ledger_entries()
+        if not sel or sel[0] >= len(entries):
+            return
         del entries[sel[0]]
         self._ledger_write(entries)
         self._ledger_refresh()
@@ -280,10 +328,16 @@ class App(tk.Tk):
         try:
             with open(path, encoding="utf-8") as f:
                 imported = json.load(f)
-            entries = self._ledger_entries() + [
-                e for e in imported if isinstance(e, dict) and e.get("url")]
+            if not isinstance(imported, list):
+                raise ValueError("書き出しファイルの形式ではありません")
+            entries, added, skipped = merge_ledger_entries(
+                self._ledger_entries(), imported)
             self._ledger_write(entries)
             self._ledger_refresh()
+            messagebox.showinfo(
+                "読み込み",
+                f"{added}件追加しました"
+                + (f"（重複・不正な{skipped}件は見送り）" if skipped else ""))
         except Exception as e:
             messagebox.showerror("エラー", str(e))
 
