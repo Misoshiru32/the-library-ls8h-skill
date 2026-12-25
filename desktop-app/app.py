@@ -509,61 +509,18 @@ class App(tk.Tk):
         if not self.image_path:
             return
         try:
-            if self.binary.get():
-                from PIL import Image
-                import numpy as np
-                raw = Image.open(self.image_path).convert("RGBA")
-                bg = Image.new("RGBA", raw.size, (255, 255, 255, 255))
-                im = Image.alpha_composite(bg, raw).convert("L")
-                if self.trim.get():
-                    a0 = np.array(im)
-                    mask = a0 < 250
-                    if mask.any():
-                        ys, xs = np.where(mask)
-                        im = im.crop((xs.min(), ys.min(),
-                                      xs.max() + 1, ys.max() + 1))
-                # Fit into 80x40 dots preserving aspect (2 dots per
-                # character row), then OR vertical pairs.
-                scale = min(78 / im.width,
-                            38 / im.height) * self.zoom.get()
-                w = max(1, round(im.width * scale))
-                h = max(1, round(im.height * scale))
-                if w > 80 or h > 40:
-                    shrink = min(80 / w, 40 / h)
-                    w = max(1, int(w * shrink))
-                    h = max(1, int(h * shrink))
-                small = im.resize((w, h), Image.LANCZOS)
-                canvas = Image.new("L", (80, 40), 255)
-                ox = min(max(round(self.offset_x.get()),
-                             -((80 - w) // 2)), (80 - w) // 2)
-                canvas.paste(small, ((80 - w) // 2 + ox,
-                                     (40 - h) // 2))
-                small = canvas
-                w, h = 80, 40
-                arr = np.array(small, dtype=float)
-                # Adaptive threshold: light-gray dots on white need a
-                # high cutoff or the shape thins out and breaks.
-                threshold = arr.min() + self.threshold.get() * (
-                    arr.max() - arr.min())
-                a = arr < threshold
-                if self.invert.get():
-                    a = ~a
-                if h % 2:
-                    a = np.vstack([a, np.zeros((1, w), dtype=bool)])
-                a = a.reshape(-1, 2, w).any(axis=1)
-                pad = (80 - w) // 2
-                lines = [" " * pad + "".join("o" if v else " " for v in row)
-                         for row in a]
-                self.art_text = img.page_text(
-                    lines, top_offset=round(self.offset_y.get()))
-            else:
-                lines = img.image_to_lines(
-                    self.image_path, invert=self.invert.get(),
-                    threshold=self.threshold.get(), zoom=self.zoom.get(),
-                    offset_x=round(self.offset_x.get()),
-                    offset_y=0, trim=self.trim.get())
-                self.art_text = img.page_text(
-                    lines, top_offset=round(self.offset_y.get()))
+            # Both modes share placement/zoom/pan geometry in
+            # image_to_book; offset_y moves the band on the page,
+            # or pans inside the crop when zoomed past the fit.
+            render = img.binary_to_lines if self.binary.get() \
+                else img.image_to_lines
+            lines, top_offset = render(
+                self.image_path, invert=self.invert.get(),
+                threshold=self.threshold.get(), zoom=self.zoom.get(),
+                offset_x=round(self.offset_x.get()),
+                offset_y=round(self.offset_y.get()),
+                trim=self.trim.get())
+            self.art_text = img.page_text(lines, top_offset=top_offset)
         except Exception as e:
             self.art_text = ""
             messagebox.showerror("エラー", str(e))
