@@ -119,6 +119,32 @@ def merge_ledger_entries(existing, imported):
     return entries, added, skipped
 
 
+def parse_import_text(text):
+    """Parse a ledger import file.
+
+    Accepts the JSON array the export writes, the ledger JSONL
+    itself (one entry per line, so copying the ledger file to a
+    new PC and importing it works too), and a single entry object.
+    Returns (entries, skipped_lines); raises ValueError when the
+    text is none of those forms.
+    """
+    text = text.strip().lstrip("\ufeff").strip()
+    if not text:
+        raise ValueError("書き出しファイルの形式ではありません")
+    try:
+        data = json.loads(text)
+    except ValueError:
+        entries, skipped = parse_ledger_lines(text.splitlines())
+        if not entries:
+            raise ValueError("書き出しファイルの形式ではありません")
+        return entries, skipped
+    if isinstance(data, list):
+        return data, 0
+    if isinstance(data, dict):
+        return [data], 0
+    raise ValueError("書き出しファイルの形式ではありません")
+
+
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
@@ -322,16 +348,18 @@ class App(tk.Tk):
 
     def _ledger_import(self):
         path = filedialog.askopenfilename(
-            filetypes=[("JSON", "*.json"), ("すべて", "*.*")])
+            filetypes=[("JSON / 控え帳JSONL", "*.json *.jsonl"),
+                       ("すべて", "*.*")])
         if not path:
             return
         try:
-            with open(path, encoding="utf-8") as f:
-                imported = json.load(f)
-            if not isinstance(imported, list):
-                raise ValueError("書き出しファイルの形式ではありません")
+            # utf-8-sig so a BOM from a Windows editor does not
+            # break the first entry.
+            with open(path, encoding="utf-8-sig") as f:
+                imported, line_skipped = parse_import_text(f.read())
             entries, added, skipped = merge_ledger_entries(
                 self._ledger_entries(), imported)
+            skipped += line_skipped
             self._ledger_write(entries)
             self._ledger_refresh()
             messagebox.showinfo(
